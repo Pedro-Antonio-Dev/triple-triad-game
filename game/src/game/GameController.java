@@ -6,21 +6,21 @@ import model.Card;
 import model.Direction;
 import model.Player;
 import rules.GameRule;
-import ui.TerminalUI;
+import ui.GameView;
 
 import java.util.List;
-import java.util.Optional;
 
 public class GameController {
 
     private final Game game;
-    private final TerminalUI ui;
+    private final GameView ui;
 
     private Player jogadorAtual;
     private boolean partidaEncerrada;
     private String regraDaNovaRodada;
+    private int rodada;
 
-    public GameController(Game game, TerminalUI ui) {
+    public GameController(Game game, GameView ui) {
         if (game == null) {
             throw new IllegalArgumentException("O jogo não pode ser nulo.");
         }
@@ -31,6 +31,7 @@ public class GameController {
         this.game = game;
         this.ui = ui;
         this.partidaEncerrada = false;
+        this.rodada = 1;
     }
 
     public void iniciarPartida() {
@@ -41,69 +42,22 @@ public class GameController {
 
         for (GameRule regra : game.getRegrasAtivas()) {
             regra.aoIniciarPartida(game).forEach(ui::exibirMensagem);
-        }
-        ui.exibirPontuacao(game.getJogador1(), game.getJogador2());
-
-        int rodada = 1;
-        while (!partidaEncerrada) {
-            while (!verificarFimDePartida()) {
-                if (!executarTurno()) {
-                    partidaEncerrada = true;
-                    return;
+            if (regra.getNome().equals("All Open")
+                    || regra.getNome().equals("Swap")) {
+                ui.exibirRegraAtivada(regra.getNome());
+            }
+            if (regra.getNome().equals("Swap")) {
+                List<Card> cartasTrocadas = regra.getCartasTrocadas();
+                if (cartasTrocadas.size() == 2) {
+                    ui.exibirTrocaSwap(
+                            cartasTrocadas.get(0),
+                            cartasTrocadas.get(1)
+                    );
                 }
             }
-
-            if (!iniciarNovaRodadaSeNecessario()) {
-                finalizarPartida();
-                return;
-            }
-
-            rodada++;
-            jogadorAtual = jogadorAtual == game.getJogador1()
-                    ? game.getJogador2()
-                    : game.getJogador1();
-            ui.exibirInicioNovaRodada(
-                    rodada, jogadorAtual, regraDaNovaRodada
-            );
         }
-    }
-
-    private boolean executarTurno() {
-        Player oponente = obterOponente(jogadorAtual);
-        boolean mostrarMaos = game.getRegrasAtivas().stream()
-                .anyMatch(regra ->
-                        regra.podeExibirMaoDoOponente(game, jogadorAtual));
-
-        if (!mostrarMaos && !ui.aguardarConfirmacaoDeTurno(jogadorAtual)) {
-            return false;
-        }
-
-        ui.exibirEstadoJogo(
-                jogadorAtual,
-                oponente,
-                game.getTabuleiro(),
-                mostrarMaos
-        );
-
-        Optional<Card> cartaEscolhida = ui.solicitarCarta(jogadorAtual);
-        if (cartaEscolhida.isEmpty()) {
-            return false;
-        }
-
-        Optional<Position> posicaoEscolhida =
-                ui.solicitarPosicao(game.getTabuleiro());
-        if (posicaoEscolhida.isEmpty()) {
-            return false;
-        }
-
-        Card carta = cartaEscolhida.get();
-        Position posicao = posicaoEscolhida.get();
-        realizarJogada(carta, posicao);
-
-        if (!verificarFimDePartida()) {
-            jogadorAtual = oponente;
-        }
-        return true;
+        ui.exibirPontuacao(game.getJogador1(), game.getJogador2());
+        ui.atualizarEstado(game, jogadorAtual);
     }
 
     public boolean validarJogada(Card carta, int linha, int coluna) {
@@ -113,12 +67,15 @@ public class GameController {
                 && game.getTabuleiro().isPosicaoVazia(linha, coluna);
     }
 
-    private void realizarJogada(Card carta, Position posicao) {
-        Board tabuleiro = game.getTabuleiro();
-        if (!validarJogada(carta, posicao.getLinha(), posicao.getColuna())) {
-            throw new IllegalArgumentException("Jogada inválida.");
+    public boolean jogarCarta(Card carta, Position posicao) {
+        if (posicao == null
+                || !validarJogada(
+                        carta, posicao.getLinha(), posicao.getColuna()
+                )) {
+            return false;
         }
 
+        Board tabuleiro = game.getTabuleiro();
         carta.setDono(jogadorAtual);
         tabuleiro.colocarCarta(posicao.getLinha(), posicao.getColuna(), carta);
         jogadorAtual.removerCarta(carta);
@@ -127,6 +84,27 @@ public class GameController {
         aplicarCapturas(carta, posicao);
         ui.exibirTabuleiro(tabuleiro);
         ui.exibirPontuacao(game.getJogador1(), game.getJogador2());
+
+        if (verificarFimDePartida()) {
+            if (!iniciarNovaRodadaSeNecessario()) {
+                finalizarPartida();
+                return true;
+            } else {
+                jogadorAtual = obterOponente(jogadorAtual);
+                rodada++;
+                ui.exibirRegraAtivada(regraDaNovaRodada);
+                ui.exibirInicioNovaRodada(
+                        rodada,
+                        jogadorAtual,
+                        regraDaNovaRodada
+                );
+            }
+        } else {
+            jogadorAtual = obterOponente(jogadorAtual);
+        }
+
+        ui.atualizarEstado(game, jogadorAtual);
+        return true;
     }
 
     private void aplicarCapturas(Card carta, Position posicao) {
@@ -137,12 +115,23 @@ public class GameController {
                             .distinct()
                             .toList();
             if (!capturasEspeciais.isEmpty()) {
+                ui.exibirRegraAtivada(regra.getNome());
                 ui.exibirMensagem(
                         "Regra " + regra.getNome()
                                 + " ativada: vizinhos com somas iguais foram capturados."
                 );
                 for (Position posicaoCapturada : capturasEspeciais) {
-                    capturarCarta(posicaoCapturada);
+                    if (capturarCarta(posicaoCapturada)) {
+                        aplicarCapturasEmCadeia(
+                                game.getTabuleiro()
+                                        .getCell(
+                                                posicaoCapturada.getLinha(),
+                                                posicaoCapturada.getColuna()
+                                        )
+                                        .getCarta(),
+                                posicaoCapturada
+                        );
+                    }
                 }
             }
         }
@@ -185,13 +174,27 @@ public class GameController {
         }
     }
 
-    private void capturarCarta(Position posicao) {
+    private void aplicarCapturasEmCadeia(
+            Card cartaCapturada,
+            Position posicao
+    ) {
+        compararVizinho(cartaCapturada, posicao, -1, 0,
+                Direction.TOP, Direction.BOTTOM);
+        compararVizinho(cartaCapturada, posicao, 1, 0,
+                Direction.BOTTOM, Direction.TOP);
+        compararVizinho(cartaCapturada, posicao, 0, -1,
+                Direction.LEFT, Direction.RIGHT);
+        compararVizinho(cartaCapturada, posicao, 0, 1,
+                Direction.RIGHT, Direction.LEFT);
+    }
+
+    private boolean capturarCarta(Position posicao) {
         Card carta = game.getTabuleiro()
                 .getCell(posicao.getLinha(), posicao.getColuna())
                 .getCarta();
         if (carta == null || carta.getDono() == null
                 || carta.getDono() == jogadorAtual) {
-            return;
+            return false;
         }
 
         Player donoAnterior = carta.getDono();
@@ -200,6 +203,7 @@ public class GameController {
         donoAnterior.perderPonto();
         verificarConservacaoDaPontuacao();
         ui.exibirCartaCapturada(jogadorAtual, carta, donoAnterior);
+        return true;
     }
 
     private void verificarConservacaoDaPontuacao() {
@@ -247,5 +251,9 @@ public class GameController {
 
     public boolean isPartidaEncerrada() {
         return partidaEncerrada;
+    }
+
+    public Game getGame() {
+        return game;
     }
 }

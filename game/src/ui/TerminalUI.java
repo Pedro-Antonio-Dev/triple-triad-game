@@ -2,6 +2,7 @@ package ui;
 
 import board.Board;
 import board.Position;
+import game.Game;
 import model.Card;
 import model.Direction;
 import model.Player;
@@ -12,7 +13,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Scanner;
 
-public class TerminalUI {
+public class TerminalUI implements GameView {
 
     private final Scanner scanner = new Scanner(System.in);
 
@@ -213,10 +214,26 @@ public class TerminalUI {
         } else {
             exibirMensagem("A partida terminou empatada!");
         }
+
+    }
+
+    @Override
+    public void atualizarEstado(Game game, Player jogadorAtual) {
+        // O fluxo terminal controla a pausa e a exibição em TerminalMain.
     }
 
     public void exibirMensagem(String mensagem) {
         System.out.println(mensagem);
+    }
+
+    @Override
+    public void exibirRegraAtivada(String nomeRegra) {
+        // O terminal já apresenta a mensagem da regra no fluxo correspondente.
+    }
+
+    @Override
+    public void exibirTrocaSwap(Card cartaJogador1, Card cartaJogador2) {
+        // O terminal já apresenta os nomes das cartas trocadas.
     }
 
     private String formatarCarta(Card carta) {
