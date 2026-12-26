@@ -1,23 +1,48 @@
 # Triple Triad
 
-Jogo para dois participantes, implementado em Java 21 e executado exclusivamente
-no terminal.
+Jogo para dois participantes, implementado em Java 21 com interface gráfica
+JavaFX. O fluxo terminal continua disponível para demonstração e testes.
 
 ## Compilar e executar
 
-No PowerShell, a partir da raiz do repositório:
+No PowerShell, a partir da pasta `game`, configure o caminho da pasta `lib` do
+JavaFX SDK 21 e execute:
 
 ```powershell
 Set-Location game
+$env:JAVAFX_LIB = "C:\caminho\para\javafx-sdk-21\lib"
 New-Item -ItemType Directory -Force out | Out-Null
-javac -encoding UTF-8 -d out (Get-ChildItem -Recurse -Filter *.java src | ForEach-Object { $_.FullName })
-java -cp out Main
+javac --module-path $env:JAVAFX_LIB --add-modules javafx.controls `
+  -encoding UTF-8 -d out `
+  (Get-ChildItem -Recurse -Filter *.java src | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force out/assets/cards | Out-Null
+Copy-Item -Path src/assets/cards/* -Destination out/assets/cards -Recurse -Force
+java --module-path $env:JAVAFX_LIB --add-modules javafx.controls -cp out Main
 ```
 
-No início, responda `s` ou `n` para ativar cada regra adicional. Durante a
-partida, escolha uma carta pelo número e indique a linha e a coluna de uma
-célula vazia, usando posições de 0 a 2. Sem All Open, o terminal pede que o
-jogador pressione ENTER antes de exibir sua mão.
+Na tela inicial, marque as regras adicionais desejadas e clique em
+**Iniciar partida**. Selecione uma carta da mão e depois uma célula vazia do
+tabuleiro. As células ocupadas ficam bloqueadas. O placar, o turno, as mãos
+visíveis e o resultado são atualizados pelos eventos da interface. Cada partida
+seleciona aleatoriamente 10 cartas entre as 22 artes disponíveis, usando os
+nomes, valores direcionais e elementos oficiais dessas cartas. O botão
+**Reiniciar** começa uma nova partida com as mesmas regras.
+Quando Swap é utilizado, uma caixa mostra as duas cartas trocadas com suas
+imagens. As outras regras também exibem aviso no painel de status durante a
+partida. A pontuação aparece acima da mão de cada jogador.
+
+O botão **Voltar ao início** está disponível durante a partida e no resultado
+final. Ele retorna ao menu de ativação das regras.
+
+Para executar o fluxo antigo no terminal:
+
+```powershell
+java -cp out TerminalMain
+```
+
+Nesse fluxo, responda `s` ou `n` para ativar cada regra adicional. Escolha uma
+carta pelo número e indique a linha e a coluna de uma célula vazia, usando
+posições de 0 a 2.
 
 ## Regras básicas
 
