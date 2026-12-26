@@ -8,6 +8,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class SwapRule implements GameRule {
 
+    private List<Card> cartasTrocadas = List.of();
+
     @Override
     public String getNome() {
         return "Swap";
@@ -33,11 +35,17 @@ public class SwapRule implements GameRule {
         maoJogador2.set(indiceJogador2, cartaJogador1);
         cartaJogador1.setDono(game.getJogador2());
         cartaJogador2.setDono(game.getJogador1());
+        cartasTrocadas = List.of(cartaJogador1, cartaJogador2);
         return List.of(
                 "Regra Swap: " + game.getJogador1().getNome()
                         + " trocou " + cartaJogador1.getNome()
                         + " por " + cartaJogador2.getNome()
                         + " de " + game.getJogador2().getNome() + "."
         );
+    }
+
+    @Override
+    public List<Card> getCartasTrocadas() {
+        return cartasTrocadas;
     }
 }

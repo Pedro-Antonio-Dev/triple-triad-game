@@ -17,6 +17,10 @@ public interface GameRule {
         return List.of();
     }
 
+    default List<Card> getCartasTrocadas() {
+        return List.of();
+    }
+
     default boolean podeExibirMaoDoOponente(Game game, Player jogadorAtual) {
         return false;
     }
